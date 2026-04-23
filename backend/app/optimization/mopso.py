@@ -7,8 +7,8 @@ from pathlib import Path
 
 from app.core.constraints import allocate_with_caps
 from app.optimization.encoding import decode_particle
-from app.optimization.fitness import evaluate_allocation, weighted_score
-from app.optimization.repair import pareto_front
+from app.optimization.fitness import evaluate_allocation, weighted_score, calculate_crowding_distance
+from app.optimization.repair import pareto_front, remove_duplicates
 from app.simulation.dispatcher import resolve_district_center
 
 
@@ -79,6 +79,7 @@ class MOPSOOptimizer:
 
                 archive.append(
                     {
+                        'genes': p[:],
                         'ambulance_allocation': amb,
                         'bed_allocation': bed_hospital,
                         'objectives': objs,
@@ -86,21 +87,21 @@ class MOPSOOptimizer:
                 )
 
             archive = pareto_front(archive)
+            archive = remove_duplicates(archive)
             if len(archive) > 40:
-                archive = sorted(archive, key=lambda x: weighted_score(x['objectives']))[:40]
+                archive = calculate_crowding_distance(archive)
+                archive = sorted(archive, key=lambda x: x['crowding_distance'], reverse=True)[:40]
             self.last_archive_history.append([dict(x['objectives']) for x in archive])
 
             gbest_particle = random.choice(pbest)
             representative_score = min(pbest_score) if pbest_score else float('inf')
             if archive:
-                best_sol = min(archive, key=lambda x: weighted_score(x['objectives']))
-                gbest_particle = self._encode_from_solution(best_sol, districts, hospital_names)
-                # Convergence definition for MOPSO (explicit thesis note):
-                # We record the weighted scalar fitness of the representative archive
-                # solution that is also used for final deployable selection
-                # (minimum weighted_score in current Pareto archive).
-                representative_score = weighted_score(best_sol['objectives'])
-                self.last_representative_objectives = dict(best_sol['objectives'])
+                best_sol = random.choice(archive)    
+                gbest_particle = best_sol['genes'][:]  
+
+                representative = min(archive, key=lambda x: weighted_score(x['objectives']))
+                representative_score = weighted_score(representative['objectives'])
+                self.last_representative_objectives = dict(representative['objectives'])
 
             if math.isfinite(representative_score):
                 self.last_convergence_curve.append(

@@ -298,22 +298,22 @@ class AlgorithmComparator:
         iteration_values = [float(p.iteration) for p in convergence_curve]
         items: list[dict] = []
 
-        if algorithm == 'woa':
-            # WOA requirement: treat global-best objective vector as one-point set
-            # for hypervolume calculation at each iteration.
-            gbest_history = getattr(optimizer, 'last_global_best_history', []) or []
-            for i, obj in enumerate(gbest_history):
-                if not self._is_valid_objective_dict(obj):
-                    continue
-                iteration = iteration_values[i] if i < len(iteration_values) else float(i)
-                items.append(
-                    {
-                        'iteration': float(iteration),
-                        'points': [self._normalize_objective_dict(obj)],
-                    }
-                )
-            if items:
-                return items
+        # if algorithm == 'woa':
+        #     # WOA requirement: treat global-best objective vector as one-point set
+        #     # for hypervolume calculation at each iteration.
+        #     gbest_history = getattr(optimizer, 'last_global_best_history', []) or []
+        #     for i, obj in enumerate(gbest_history):
+        #         if not self._is_valid_objective_dict(obj):
+        #             continue
+        #         iteration = iteration_values[i] if i < len(iteration_values) else float(i)
+        #         items.append(
+        #             {
+        #                 'iteration': float(iteration),
+        #                 'points': [self._normalize_objective_dict(obj)],
+        #             }
+        #         )
+        #     if items:
+        #         return items
 
         archive_history = getattr(optimizer, 'last_archive_history', []) or []
         for i, front in enumerate(archive_history):
@@ -336,8 +336,8 @@ class AlgorithmComparator:
         ]
         if fallback_points:
             fallback_iteration = iteration_values[-1] if iteration_values else 0.0
-            if algorithm == 'woa':
-                fallback_points = fallback_points[:1]
+            # if algorithm == 'woa':
+            #     fallback_points = fallback_points[:1]
             items.append({'iteration': float(fallback_iteration), 'points': fallback_points})
         return items
 
@@ -351,10 +351,10 @@ class AlgorithmComparator:
         if iteration_sets:
             return [self._normalize_objective_dict(p) for p in iteration_sets[-1]['points']]
 
-        if algorithm == 'woa':
-            obj = getattr(optimizer, 'last_global_best_objectives', None)
-            if self._is_valid_objective_dict(obj):
-                return [self._normalize_objective_dict(obj)]
+        # if algorithm == 'woa':
+        #     obj = getattr(optimizer, 'last_global_best_objectives', None)
+        #     if self._is_valid_objective_dict(obj):
+        #         return [self._normalize_objective_dict(obj)]
 
         archive_points = getattr(optimizer, 'last_archive_objectives', []) or []
         normalized_archive = [
@@ -363,8 +363,8 @@ class AlgorithmComparator:
             if self._is_valid_objective_dict(p)
         ]
         if normalized_archive:
-            if algorithm == 'woa':
-                return normalized_archive[:1]
+            # if algorithm == 'woa':
+            #     return normalized_archive[:1]
             return normalized_archive
 
         fallback_points = [
@@ -372,8 +372,8 @@ class AlgorithmComparator:
             for s in solutions
             if isinstance(s, dict) and self._is_valid_objective_dict(s.get('objectives'))
         ]
-        if algorithm == 'woa':
-            return fallback_points[:1]
+        # if algorithm == 'woa':
+        #     return fallback_points[:1]
         return fallback_points
 
     def _build_hv_reference_point(self, all_points: list[dict[str, float]]) -> np.ndarray | None:

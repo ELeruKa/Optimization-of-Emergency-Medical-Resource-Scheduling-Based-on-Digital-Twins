@@ -7,8 +7,8 @@ from pathlib import Path
 
 from app.core.constraints import allocate_with_caps
 from app.optimization.encoding import decode_particle
-from app.optimization.fitness import evaluate_allocation, weighted_score
-from app.optimization.repair import pareto_front
+from app.optimization.fitness import evaluate_allocation, weighted_score, calculate_crowding_distance
+from app.optimization.repair import pareto_front, remove_duplicates
 from app.simulation.dispatcher import resolve_district_center
 
 
@@ -73,8 +73,9 @@ class WOAOptimizer:
                 for x in evaluated
             ]
         )
+        archive = remove_duplicates(archive)
         self.last_archive_history.append([dict(x['objectives']) for x in archive])
-        self._append_convergence_point(0, evaluated)
+        self._append_convergence_point(0, archive)
         self._update_global_best_from_archive(archive)
         if self.last_global_best_objectives is not None:
             self.last_global_best_history.append(dict(self.last_global_best_objectives))
@@ -114,11 +115,13 @@ class WOAOptimizer:
                 for x in evaluated
             ]
             archive = pareto_front(merged_archive)
+            archive = remove_duplicates(archive)
             if len(archive) > 60:
-                archive = sorted(archive, key=lambda x: weighted_score(x['objectives']))[:60]
+                archive = calculate_crowding_distance(archive)
+                archive = sorted(archive, key=lambda x: x['crowding_distance'], reverse=True)[:60]
             self.last_archive_history.append([dict(x['objectives']) for x in archive])
 
-            self._append_convergence_point(t, evaluated)
+            self._append_convergence_point(t, archive)
             self._update_global_best_from_archive(archive)
             if self.last_global_best_objectives is not None:
                 self.last_global_best_history.append(dict(self.last_global_best_objectives))
@@ -184,10 +187,10 @@ class WOAOptimizer:
             'objectives': objs,
         }
 
-    def _append_convergence_point(self, iteration: int, evaluated: list[dict]) -> None:
-        if not evaluated:
+    def _append_convergence_point(self, iteration: int, archive: list[dict]) -> None:
+        if not archive:
             return
-        best = min(evaluated, key=lambda x: weighted_score(x['objectives']))
+        best = min(archive, key=lambda x: weighted_score(x['objectives']))
         self.last_convergence_curve.append(
             {
                 'iteration': float(iteration),
@@ -197,7 +200,7 @@ class WOAOptimizer:
 
     def _pick_leader(self, archive: list[dict], whales: list[list[float]]) -> list[float]:
         if archive:
-            candidate = min(archive, key=lambda x: weighted_score(x['objectives']))
+            candidate = self._rng.choice(archive)
             return candidate.get('genes', whales[self._rng.randrange(len(whales))])[:]
         return whales[self._rng.randrange(len(whales))][:]
 

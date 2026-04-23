@@ -559,11 +559,17 @@ class SimPyTwinEngine:
 
         env.run(until=horizon_minutes)
 
+        district_response_for_metrics = {
+            d: list(district_response.get(d, []))
+            for d in district_demand_per_hour.keys()
+        }
+
         metric_dict = compute_metrics(
             response_times=response_times,
             served_calls=served_calls,
             horizon_minutes=horizon_minutes,
             total_ambulances=max(1, len(ambulances)),
+            district_response_times=district_response_for_metrics,
         )
 
         ambulance_busy_ratio = {}
@@ -571,7 +577,10 @@ class SimPyTwinEngine:
             demand = district_demand_per_hour.get(d, 0.0)
             ambulance_busy_ratio[d] = float(min(1.0, (demand / max(1, n)) / 2.0))
 
-        district_response_mean = {d: float(sum(v) / len(v)) if v else 0.0 for d, v in district_response.items()}
+        district_response_mean = {
+            d: float(sum(v) / len(v)) if v else 0.0
+            for d, v in district_response_for_metrics.items()
+        }
 
         traces = []
         runtime_state: list[AmbulanceRuntimeState] = []

@@ -6,6 +6,17 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
+def _configure_chinese_font() -> None:
+    plt.rcParams['font.sans-serif'] = [
+        'Microsoft YaHei',
+        'SimHei',
+        'Noto Sans CJK SC',
+        'Arial Unicode MS',
+        'DejaVu Sans',
+    ]
+    plt.rcParams['axes.unicode_minus'] = False
+
+
 def render_algorithm_compare_figures(
     run_id: str,
     metric_rows: list[dict],
@@ -15,6 +26,7 @@ def render_algorithm_compare_figures(
     """Render thesis-ready figures from algorithm comparison result rows."""
     if not metric_rows:
         return None, None, None
+    _configure_chinese_font()
 
     df_metric = pd.DataFrame(metric_rows)
     df_curve = pd.DataFrame(curve_rows) if curve_rows else pd.DataFrame(columns=['algorithm', 'iteration', 'best_fitness'])
@@ -47,21 +59,35 @@ def _plot_metric_dashboard(df: pd.DataFrame, out_path: Path, run_id: str) -> Non
     x = range(len(labels))
 
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
-    fig.suptitle(f'Algorithm Comparison Metrics ({run_id})', fontsize=13, fontweight='bold')
 
     axes[0, 0].bar(x, df['avg_response_min'], color='#2563eb')
-    axes[0, 0].set_title('Average Response Time (min) - lower is better')
+    axes[0, 0].set_title('平均响应时间（分钟，越低越好）')
     axes[0, 0].set_xticks(list(x), labels)
 
     axes[0, 1].bar(x, df['max_response_min'], color='#1d4ed8')
-    axes[0, 1].set_title('Max Response Time (min) - lower is better')
+    axes[0, 1].set_title('最大响应时间（分钟，越低越好）')
     axes[0, 1].set_xticks(list(x), labels)
 
-    axes[1, 0].bar(x, df['utilization_ratio'], color='#16a34a', label='Utilization')
-    axes[1, 0].bar(x, df['fairness_index'], color='#f59e0b', alpha=0.8, label='Fairness')
-    axes[1, 0].set_title('Utilization / Fairness - higher is better')
+    fairness_bars = axes[1, 0].bar(
+        x,
+        df['fairness_index'],
+        width=0.7,
+        color='#f59e0b',
+        alpha=0.55,
+        label='公平性指数',
+        zorder=2,
+    )
+    utilization_bars = axes[1, 0].bar(
+        x,
+        df['utilization_ratio'],
+        width=0.7,
+        color='#16a34a',
+        label='资源利用率',
+        zorder=3,
+    )
+    axes[1, 0].set_title('资源利用率 / 公平性指数（越高越好）')
     axes[1, 0].set_xticks(list(x), labels)
-    axes[1, 0].legend(loc='best')
+    axes[1, 0].legend([utilization_bars, fairness_bars], ['资源利用率', '公平性指数'], loc='best')
 
     # Use dual y-axes for fair visibility:
     # hypervolume is typically around 0~2, while optimize time is often 10^3 ms.
@@ -71,20 +97,20 @@ def _plot_metric_dashboard(df: pd.DataFrame, out_path: Path, run_id: str) -> Non
     hv_vals = pd.to_numeric(df['hypervolume'], errors='coerce').fillna(0.0)
     time_vals = pd.to_numeric(df['optimize_time_ms'], errors='coerce').fillna(0.0)
 
-    hv_bars = ax_hv.bar(x, hv_vals, color='#7c3aed', alpha=0.85, width=0.55, label='Hypervolume')
+    hv_bars = ax_hv.bar(x, hv_vals, color='#7c3aed', alpha=0.85, width=0.7, label='超体积')
     time_line, = ax_time.plot(
         x,
         time_vals,
         color='#ef4444',
         marker='o',
         linewidth=2,
-        label='Optimize Time (ms)',
+        label='优化耗时（毫秒）',
     )
 
-    ax_hv.set_title('HV (higher) and Optimize Time (lower)')
+    ax_hv.set_title('超体积（越高越好）与优化耗时（越低越好）')
     ax_hv.set_xticks(list(x), labels)
-    ax_hv.set_ylabel('Hypervolume', color='#7c3aed')
-    ax_time.set_ylabel('Optimize Time (ms)', color='#ef4444')
+    ax_hv.set_ylabel('超体积', color='#7c3aed')
+    ax_time.set_ylabel('优化耗时（毫秒）', color='#ef4444')
 
     if not hv_vals.empty:
         hv_max = float(hv_vals.max())
@@ -92,23 +118,22 @@ def _plot_metric_dashboard(df: pd.DataFrame, out_path: Path, run_id: str) -> Non
 
     # Merge legends from both axes.
     legend_handles = [hv_bars, time_line]
-    legend_labels = ['Hypervolume', 'Optimize Time (ms)']
+    legend_labels = ['超体积', '优化耗时（毫秒）']
     ax_hv.legend(legend_handles, legend_labels, loc='best')
 
     for ax in axes.flat:
         ax.grid(axis='y', linestyle='--', alpha=0.25)
 
-    fig.tight_layout(rect=[0, 0, 1, 0.96])
+    fig.tight_layout()
     fig.savefig(out_path, dpi=180)
     plt.close(fig)
 
 
 def _plot_convergence(df_curve: pd.DataFrame, out_path: Path, run_id: str) -> None:
     fig, ax = plt.subplots(figsize=(10, 6))
-    fig.suptitle(f'Convergence Curves ({run_id})', fontsize=13, fontweight='bold')
 
     if df_curve.empty:
-        ax.text(0.5, 0.5, 'No convergence data', ha='center', va='center', transform=ax.transAxes)
+        ax.text(0.5, 0.5, '暂无收敛曲线数据', ha='center', va='center', transform=ax.transAxes)
     else:
         df_curve = df_curve.copy()
         df_curve['algorithm'] = df_curve['algorithm'].astype(str)
@@ -133,21 +158,21 @@ def _plot_convergence(df_curve: pd.DataFrame, out_path: Path, run_id: str) -> No
                 linewidth=2.0,
             )
 
-    ax.set_xlabel('Iteration')
-    ax.set_ylabel('Representative Fitness (lower is better)')
+    ax.set_title('收敛曲线')
+    ax.set_xlabel('迭代次数')
+    ax.set_ylabel('代表性适应度（越低越好）')
     ax.grid(True, linestyle='--', alpha=0.3)
     ax.legend(loc='best')
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+    fig.tight_layout()
     fig.savefig(out_path, dpi=180)
     plt.close(fig)
 
 
 def _plot_hypervolume_curves(df_hv: pd.DataFrame, out_path: Path, run_id: str) -> None:
     fig, ax = plt.subplots(figsize=(10, 6))
-    fig.suptitle(f'Hypervolume Curves ({run_id})', fontsize=13, fontweight='bold')
 
     if df_hv.empty:
-        ax.text(0.5, 0.5, 'No hypervolume data', ha='center', va='center', transform=ax.transAxes)
+        ax.text(0.5, 0.5, '暂无超体积曲线数据', ha='center', va='center', transform=ax.transAxes)
     else:
         df_hv = df_hv.copy()
         df_hv['algorithm'] = df_hv['algorithm'].astype(str)
@@ -172,13 +197,12 @@ def _plot_hypervolume_curves(df_hv: pd.DataFrame, out_path: Path, run_id: str) -
                 linewidth=2.2,
             )
 
-    # User requirement:
-    # X-axis: Iterations, Y-axis: Hypervolume.
-    ax.set_xlabel('Iterations')
-    ax.set_ylabel('Hypervolume')
+    ax.set_title('超体积曲线')
+    ax.set_xlabel('迭代次数')
+    ax.set_ylabel('超体积')
     ax.grid(True, linestyle='--', alpha=0.3)
     ax.legend(loc='best')
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+    fig.tight_layout()
     fig.savefig(out_path, dpi=180)
     plt.close(fig)
 

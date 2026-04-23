@@ -46,3 +46,38 @@ def weighted_score(objs: dict[str, float]) -> float:
         + 0.15 * objs['neg_utilization']
         + 0.15 * objs['neg_fairness']
     )
+
+def calculate_crowding_distance(archive: list[dict]) -> list[dict]:
+    """计算 Pareto 存档中每个解的拥挤度距离"""
+    size = len(archive)
+    if size == 0: return archive
+    if size <= 2:
+        for sol in archive: sol['crowding_distance'] = float('inf')
+        return archive
+
+    for sol in archive:
+        sol['crowding_distance'] = 0.0
+
+    # 假设 objectives 是一个字典，比如 {'response_time': 10, 'cost': 5}
+    obj_keys = list(archive[0]['objectives'].keys())
+    
+    for key in obj_keys:
+        # 按当前目标值排序
+        archive.sort(key=lambda x: x['objectives'][key])
+        
+        # 边界点设为无穷大，确保保留极值解
+        archive[0]['crowding_distance'] = float('inf')
+        archive[-1]['crowding_distance'] = float('inf')
+        
+        obj_min = archive[0]['objectives'][key]
+        obj_max = archive[-1]['objectives'][key]
+        obj_range = obj_max - obj_min
+        
+        if obj_range == 0: continue
+        
+        # 计算中间点的距离
+        for i in range(1, size - 1):
+            distance = (archive[i+1]['objectives'][key] - archive[i-1]['objectives'][key]) / obj_range
+            archive[i]['crowding_distance'] += distance
+
+    return archive

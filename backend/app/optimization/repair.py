@@ -25,3 +25,14 @@ def pareto_front(solutions: list[dict]) -> list[dict]:
         if not dominated:
             front.append(s)
     return front
+
+def remove_duplicates(archive: list[dict]) -> list[dict]:
+    """根据多目标评价值去除存档中的完全重复解"""
+    unique_archive = []
+    seen = set()
+    for sol in archive:
+        obj_tuple = tuple(round(v, 4) for v in sol['objectives'].values())
+        if obj_tuple not in seen:
+            seen.add(obj_tuple)
+            unique_archive.append(sol)
+    return unique_archive
