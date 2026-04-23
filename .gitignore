@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+
+# Local environment
+.env
+frontend/.env
+*.local
+
+# Runtime logs and generated artifacts
+*.log
+.codex-runtime-logs/
+backend/data/processed/
+data/processed/
+outputs/
+frontend/verify_ui_cards.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
